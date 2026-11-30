@@ -21,32 +21,34 @@ can catch up on many channels in one place instead of clicking through them.
 
 ## Get it
 
-ManyCords is not in the Chrome Web Store or Firefox Add-ons yet. Each
-[GitHub release](https://github.com/MarioPayan/manycords/releases/latest) carries
-ready-built zips, so you need neither Node nor a clone.
+**Chrome:** install
+[ManyCords from the Chrome Web Store](https://chromewebstore.google.com/detail/manycords/lpilldbgeoechnfbhlclmmfhoggincof).
+It updates itself.
 
-**Chrome**
+**Firefox 128 or newer:** ManyCords is not on Firefox Add-ons yet, so for now it runs
+as a temporary add-on. Download `discord-feed-firefox-<version>.zip` from the
+[latest GitHub release](https://github.com/MarioPayan/manycords/releases/latest), extract
+it, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and
+select its `manifest.json`. Firefox removes temporary add-ons when it restarts; a
+permanent install needs a build signed by Mozilla.
 
-1. Download `discord-feed-chrome-<version>.zip` from the latest release and extract it to a folder you will keep: Chrome loads the extension from that folder on every start.
-2. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the extracted folder (the one with `manifest.json`).
-3. To update, replace the folder's contents with the newer zip and press the extension's reload button. Captured data is kept.
-
-**Firefox 128 or newer**
-
-Download `discord-feed-firefox-<version>.zip`, extract it, open
-`about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select its
-`manifest.json`. Firefox removes temporary add-ons when it restarts; a permanent install
-needs a build signed by Mozilla.
+**Chrome, unpacked:** to run exactly the code you can read here, download
+`discord-feed-chrome-<version>.zip` from the same release, extract it to a folder you
+will keep, open `chrome://extensions`, turn on **Developer mode**, choose **Load
+unpacked** and select that folder (the one with `manifest.json`). To update, replace the
+folder's contents with the newer zip and press the extension's reload button; captured data is kept.
 
 **Then** open or reload a Discord tab and click the ManyCords toolbar button. The welcome
 screen explains what is captured and the terms risk; after **I understand** it walks you
 through waiting for the green signal and creating your first collection. Keep the Discord
 tab open: only activity it receives while open is saved.
 
-Each browser keeps its own data; nothing syncs between computers. A store version, once
-published, will be a separate extension with its own storage, so remove the unpacked copy
-when you switch. Prefer to build it
-yourself? [Load it from source](docs/development.md#load-the-extension-from-source).
+Each browser keeps its own data; nothing syncs between computers. The Chrome Web Store
+version and an unpacked copy are separate extensions with separate storage: messages
+and collections in one do not appear in the other, and nothing can be imported. When
+you move from the unpacked copy to the store version, the store version starts empty:
+export a JSON record from the unpacked reader's menu first if you want one, then remove
+the unpacked copy. Prefer to build it yourself? [Load it from source](docs/development.md#load-the-extension-from-source).
 
 ## Why
 

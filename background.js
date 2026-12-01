@@ -183,7 +183,7 @@ async function handle({ kind, data }, sender = {}) {
     return;
   }
   if (sender.tab?.id == null) return;
-  if (!['page', 'ready', 'alive', 'validation', 'resumed', 'channels', 'message', 'delete', 'history'].includes(kind)) return;
+  if (!['page', 'ready', 'alive', 'validation', 'resumed', 'channels', 'message', 'delete', 'history', 'reaction'].includes(kind)) return;
   if (Object.values(session.tabs).some((tab) => now - tab.pageAt >= PAGE_TIMEOUT)) await refreshHealth(now);
   const id = sender.tab.id;
   // Only relay pings and gateway liveness may register or renew a tab.
@@ -258,10 +258,15 @@ async function handle({ kind, data }, sender = {}) {
       if (wrote) badgeChanged();
       break;
     }
+    case 'reaction':
+      // Same filter as a gateway message: a guild id (never a DM) and a channel in the collection union.
+      if (typeof data?.id === 'string' && data.id && typeof data.channel_id === 'string' && data.guild_id
+        && await allowed(collections, data)) wrote = await feedDB.react(data);
+      break;
   }
   // History, channel metadata, malformed reports and relay pings are not gateway liveness.
-  if (['ready', 'resumed', 'message', 'delete'].includes(kind)) delete tab.readySignal;
-  if (['ready', 'alive', 'resumed', 'message', 'delete'].includes(kind)) await store.set({ lastSignal: now, captureSession: session });
+  if (['ready', 'resumed', 'message', 'delete', 'reaction'].includes(kind)) delete tab.readySignal;
+  if (['ready', 'alive', 'resumed', 'message', 'delete', 'reaction'].includes(kind)) await store.set({ lastSignal: now, captureSession: session });
   if (wrote || kind === 'alive') changed();
 }
 

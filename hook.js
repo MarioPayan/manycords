@@ -34,6 +34,9 @@
     thumbnail: media(e?.thumbnail),
     video: media(e?.video, true),
   });
+  // Reactions are counts only: no reactor ids are kept.
+  const pickEmoji = (e) => ({ id: typeof e?.id === 'string' && e.id ? e.id : null, name: text(e?.name, 64), animated: e?.animated === true });
+  const REACTION_OPS = { MESSAGE_REACTION_ADD: 'add', MESSAGE_REACTION_REMOVE: 'remove', MESSAGE_REACTION_REMOVE_EMOJI: 'clear-emoji', MESSAGE_REACTION_REMOVE_ALL: 'clear' };
 
   const pickMessage = (d) => ({
     id: d.id,
@@ -53,6 +56,9 @@
     // Absent on partial updates, so a stored list survives; an update that carries the key replaces it.
     embeds: Array.isArray(d.embeds) ? d.embeds.slice(0, 10).map(pickEmbed) : undefined,
     stickers: d.sticker_items?.map((s) => s.name),
+    // REST history carries reactions, MESSAGE_CREATE does not: absent keeps the stored list, like embeds.
+    reactions: Array.isArray(d.reactions) ? d.reactions.slice(0, 20).map((r) => ({ ...pickEmoji(r?.emoji),
+      count: Number.isInteger(r?.count) && r.count >= 0 ? r.count : 0 })) : undefined,
   });
   const channel = (c, g = {}) => ({
     id: c.id,
@@ -84,6 +90,17 @@
       case 'MESSAGE_DELETE':
         send('delete', { id: d.id, channel_id: d.channel_id, guild_id: d.guild_id ?? null });
         break;
+      case 'MESSAGE_REACTION_ADD':
+      case 'MESSAGE_REACTION_REMOVE':
+      case 'MESSAGE_REACTION_REMOVE_EMOJI':
+      case 'MESSAGE_REACTION_REMOVE_ALL': {
+        const emoji = t === 'MESSAGE_REACTION_REMOVE_ALL' ? null : pickEmoji(d?.emoji);
+        if (typeof d?.message_id === 'string' && d.message_id && typeof d.channel_id === 'string' && d.channel_id
+          && (!emoji || emoji.id || emoji.name)) {
+          send('reaction', { id: d.message_id, channel_id: d.channel_id, guild_id: d.guild_id ?? null, op: REACTION_OPS[t], emoji });
+        }
+        break;
+      }
       case 'READY':
         // New session: events since the last one are NOT replayed. Only the user's own id is kept from READY.
         send('ready', typeof d.user?.id === 'string' ? { self: d.user.id } : null);

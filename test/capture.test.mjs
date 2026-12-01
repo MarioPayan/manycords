@@ -470,3 +470,58 @@ test('clicking a notification focuses an open reader on the message, or opens on
   assert.deepEqual(plain(open.focused), [{ tab: 5, active: true }, { window: 2, focused: true }]);
   assert.equal(open.tabs.length, 0);
 });
+
+test('reactions: history keeps counts only, gateway events adjust a stored message, an update without the key keeps them', async () => {
+  const THUMBS = '\u{1f44d}', WAVE = '\u{1f44b}';
+  const page = hook();
+  page.parse([{ ...message('r1'), reactions: [
+    { emoji: { id: null, name: THUMBS }, count: 3, me: true, burst_colors: ['#fff'], count_details: { burst: 0, normal: 3 } },
+    { emoji: { id: '123', name: 'party', animated: true }, count: 1, me: false },
+  ] }]);
+  const history = page.sent.find((item) => item.kind === 'history').data;
+  assert.deepEqual(history[0].reactions, [{ id: null, name: THUMBS, animated: false, count: 3 }, { id: '123', name: 'party', animated: true, count: 1 }]);
+  page.frame('MESSAGE_CREATE', message('plain'));
+  assert.equal('reactions' in page.sent.find((item) => item.kind === 'message').data, false, 'a create carries no reactions key');
+  page.frame('MESSAGE_REACTION_ADD', { user_id: '555', member: { user: { id: '555', username: 'reactor' } }, message_id: 'r1', channel_id: 'c', guild_id: 'g', emoji: { id: null, name: THUMBS }, burst: false });
+  const added = page.sent.filter((item) => item.kind === 'reaction').at(-1).data;
+  assert.deepEqual(added, { id: 'r1', channel_id: 'c', guild_id: 'g', op: 'add', emoji: { id: null, name: THUMBS, animated: false } });
+  assert.doesNotMatch(JSON.stringify(page.sent), /555|reactor/, 'no reactor identity leaves the page');
+  page.frame('MESSAGE_REACTION_REMOVE_ALL', { message_id: 'r1', channel_id: 'c', guild_id: 'g' });
+  assert.deepEqual(page.sent.at(-1).data, { id: 'r1', channel_id: 'c', guild_id: 'g', op: 'clear', emoji: null });
+  for (const d of [{ message_id: '', channel_id: 'c', emoji: { name: THUMBS } }, { message_id: 'r1', emoji: { name: THUMBS } }, { message_id: 'r1', channel_id: 'c', emoji: {} }]) page.frame('MESSAGE_REACTION_ADD', d);
+  assert.equal(page.sent.filter((item) => item.kind === 'reaction').length, 2, 'events without ids or an emoji are dropped');
+
+  const h = await harness();
+  await h.page(); await h.send('ready');
+  await h.send('channels', [{ id: 'c', guild_id: 'g' }]);
+  await h.send('history', history);
+  const captured = (await h.db.get('messages', 'r1')).captured_at;
+  const react = (op, emoji, id = 'r1', guild_id = 'g') => h.send('reaction', { id, channel_id: 'c', guild_id, op, emoji });
+  const reactions = async () => plain((await h.db.get('messages', 'r1')).reactions);
+  const thumbs = { id: null, name: THUMBS, animated: false }, party = { id: '123', name: 'party', animated: true }, wave = { id: null, name: WAVE, animated: false };
+  let rev = h.data.rev;
+  h.advance(M); await react('add', thumbs);
+  assert.deepEqual(await reactions(), [{ ...thumbs, count: 4 }, { ...party, count: 1 }]);
+  assert.ok(h.data.rev > rev, 'a reaction publishes a revision');
+  assert.equal(h.data.lastSignal, BASE + M, 'a reaction is gateway liveness');
+  await react('add', wave);
+  await react('remove', party);
+  assert.deepEqual(await reactions(), [{ ...thumbs, count: 4 }, { ...wave, count: 1 }], 'a count reaching zero drops the chip');
+  await react('add', { id: '123', name: 'renamed', animated: true });
+  await react('remove', { id: '123', name: 'whatever', animated: true });
+  assert.deepEqual(await reactions(), [{ ...thumbs, count: 4 }, { ...wave, count: 1 }], 'custom emoji match by id');
+  await react('clear-emoji', thumbs);
+  assert.deepEqual(await reactions(), [{ ...wave, count: 1 }]);
+  await h.send('message', { ...message('r1'), guild_id: 'g', content: 'Edited', edited_timestamp: new Date(BASE + 2 * M).toISOString() });
+  assert.equal((await h.db.get('messages', 'r1')).content, 'Edited');
+  assert.deepEqual(await reactions(), [{ ...wave, count: 1 }], 'an update without reactions keeps them');
+  await react('clear', null);
+  assert.deepEqual(await reactions(), []);
+  assert.equal((await h.db.get('messages', 'r1')).captured_at, captured, 'reactions never renew retention');
+  rev = h.data.rev;
+  await react('add', thumbs, 'ghost');
+  assert.equal(await h.db.get('messages', 'ghost'), undefined, 'a reaction never creates a message');
+  await react('add', thumbs, 'r1', null);
+  assert.deepEqual(await reactions(), [], 'a reaction without a guild (DM) is ignored');
+  assert.equal(h.data.rev, rev, 'no-op reactions publish nothing');
+});

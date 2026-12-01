@@ -96,6 +96,28 @@ const feedDB = (() => {
         }
       };
     }),
+    // Read-modify-write in one transaction so a concurrent writeMessage cannot lose the count. Counts only.
+    react: ({ id, op, emoji }) => transaction(['messages'], 'readwrite', (tx, done) => {
+      const messages = tx.objectStore('messages');
+      done(false);
+      messages.get(id).onsuccess = ({ target: { result: old } }) => {
+        // Never create a row from a reaction; every op but clear names an emoji.
+        if (!old || (op !== 'clear' && typeof emoji?.id !== 'string' && typeof emoji?.name !== 'string')) return;
+        const before = Array.isArray(old.reactions) ? old.reactions : [];
+        const same = (r) => emoji?.id != null ? r.id === emoji.id : r.id == null && r.name === emoji?.name;
+        const hit = op === 'clear' ? null : before.find(same);
+        let after;
+        if (op === 'clear') after = [];
+        else if (op === 'clear-emoji') after = before.filter((r) => !same(r));
+        else if (op === 'remove') after = before.map((r) => r === hit ? { ...r, count: r.count - 1 } : r).filter((r) => r.count > 0);
+        else if (op === 'add') after = hit ? before.map((r) => r === hit ? { ...r, count: r.count + 1 } : r)
+          : before.length < 20 ? [...before, { id: emoji.id ?? null, name: emoji.name, animated: emoji.animated === true, count: 1 }] : before;
+        else return;
+        if (JSON.stringify(after) === JSON.stringify(before)) return;
+        messages.put({ ...old, reactions: after });
+        done(true);
+      };
+    }),
     recent: (collection, channels, limit) => transaction(['messages'], 'readonly', (tx, done) => {
       const result = [], messages = tx.objectStore('messages');
       done(result);

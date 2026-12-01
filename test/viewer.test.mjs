@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 const context = { module: { exports: {} }, URL };
 vm.runInNewContext(readFileSync('threads.js', 'utf8'), context);
-const { laneIndex, assignConversations, readHighWater, readThrough, readingOrder, displayBoundary, markdownTokens, safeLink } = context.module.exports;
+const { laneIndex, assignConversations, readHighWater, readThrough, readingOrder, displayBoundary, markdownTokens, safeLink, emojiUrl } = context.module.exports;
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const message = (id, time, channel_id = 'a', extra = {}) => ({ id, channel_id, timestamp: new Date(time).toISOString(), ...extra });
 
@@ -88,6 +88,17 @@ test('markdown produces safe DOM-free tokens for Discord formatting', () => {
   assert.equal(nested[0].type, 'strong');
   assert.equal(nested[0].children[1].type, 'em', 'bold can contain italic text');
   assert.ok(!JSON.stringify(tokens).includes('innerHTML'));
+});
+
+test('reaction emoji images come only from Discord\'s CDN, by numeric id; chips re-render on change', () => {
+  const animated = new URL(emojiUrl({ id: '123', name: 'party', animated: true }));
+  assert.deepEqual([animated.protocol, animated.hostname, animated.pathname, animated.search], ['https:', 'cdn.discordapp.com', '/emojis/123.gif', '?size=32']);
+  assert.equal(new URL(emojiUrl({ id: '9', name: 'x', animated: false })).pathname, '/emojis/9.webp');
+  for (const id of [null, undefined, '', '../x', '1/2', '1?x=1', 'https://evil.example/a.png', 123]) assert.equal(emojiUrl({ id, name: 'x' }), null, String(id));
+  const source = readFileSync('viewer.js', 'utf8');
+  assert.match(source, /m\.attachments, m\.reactions,/, 'reactions belong to the message signature');
+  assert.match(source, /reactionChips\(m\.reactions\)/);
+  assert.match(source, /'reactionOne' : 'reactionMany'/, 'every chip has a translated accessible label');
 });
 
 const luminance = (hex) => {

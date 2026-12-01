@@ -27,7 +27,7 @@ Unit tests require only Node, without installing dependencies:
 npm test
 ```
 
-`test/mine.test.mjs` covers the mine rules; `test/capture.test.mjs` also covers the badge, notification rate limit and notification clicks with fake `action` and `notifications` APIs. They preserve the original gateway and conversation assertions, exercise the production IndexedDB wrapper against a small asynchronous in-memory fake, and check translations, revision batching, deduplication, partial edits, retained deleted text, active collection queries, unread counts, cleanup and schema resets. `test/viewer.test.mjs` covers lane stability and branching, explicit reply arcs, chronological reading and high-water boundaries, formatting tokens, safe links, theme contrast and the absence of HTML injection sinks.
+`test/mine.test.mjs` covers the mine rules; `test/capture.test.mjs` also covers the badge, notification rate limit and notification clicks with fake `action` and `notifications` APIs. They preserve the original gateway and conversation assertions, exercise the production IndexedDB wrapper against a small asynchronous in-memory fake, and check translations, revision batching, deduplication, partial edits, reaction counts, retained deleted text, active collection queries, unread counts, cleanup and schema resets. `test/viewer.test.mjs` covers lane stability and branching, explicit reply arcs, chronological reading and high-water boundaries, formatting tokens, safe links, theme contrast and the absence of HTML injection sinks.
 
 Browser tests need Playwright and its Chromium binaries:
 
@@ -37,7 +37,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The E2E command builds first. `test/e2e/chrome.mjs` launches full Chromium with the unpacked extension and intercepts `https://discord.com` with a fake page that parses gateway frames. It checks the hook → relay → background → IndexedDB → reader pipeline, including edits and deletes, and the toolbar badge and local notification for a captured mention. It makes no connection to a live Discord account. `test/e2e/viewer.mjs` serves the reader locally with a fake browser API and real IndexedDB, checks English/light and Spanish/dark rendering, collection save/create/cancel flows, revision handling and overflow at 400 px, welcome and consent, guided collection creation, the unread block, `j` / `n`, sheet focus wrapping/restoration, formatting and arrival scroll stability. These tests require permission to launch a browser and bind a loopback HTTP listener. CDN avatars are stubbed in the viewer harness.
+The E2E command builds first. `test/e2e/chrome.mjs` launches full Chromium with the unpacked extension and intercepts `https://discord.com` with a fake page that parses gateway frames. It checks the hook → relay → background → IndexedDB → reader pipeline, including edits and deletes, and the toolbar badge and local notification for a captured mention. It makes no connection to a live Discord account. `test/e2e/viewer.mjs` serves the reader locally with a fake browser API and real IndexedDB, checks English/light and Spanish/dark rendering, collection save/create/cancel flows, revision handling and overflow at 400 px, welcome and consent, guided collection creation, the unread block, `j` / `n`, sheet focus wrapping/restoration, formatting, reaction chips and arrival scroll stability. These tests require permission to launch a browser and bind a loopback HTTP listener. CDN avatars are stubbed in the viewer harness.
 
 Build and lint the distributable Firefox source:
 

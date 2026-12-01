@@ -52,6 +52,11 @@ function displayBoundary(messages, readAt, keep = 50) {
 function safeLink(value) {
   try { const url = new URL(value); return ['http:', 'https:'].includes(url.protocol) ? url.href : null; } catch { return null; }
 }
+// A custom reaction emoji's image on Discord's CDN; only a numeric snowflake id builds a URL.
+function emojiUrl(reaction) {
+  const id = reaction?.id;
+  return typeof id === 'string' && /^\d{1,20}$/.test(id) ? `https://cdn.discordapp.com/emojis/${encodeURIComponent(id)}.${reaction.animated ? 'gif' : 'webp'}?size=32` : null;
+}
 // DOM-free tokens. No message text ever becomes markup or attribute names.
 function markdownTokens(value, depth = 0) {
   const text = String(value ?? '');
@@ -79,4 +84,4 @@ function markdownTokens(value, depth = 0) {
   if (end < text.length) tokens.push({ type: 'text', text: text.slice(end) });
   return tokens;
 }
-if (typeof module !== 'undefined') module.exports = { assignConversations, laneIndex, readHighWater, readThrough, readingOrder, displayBoundary, markdownTokens, safeLink };
+if (typeof module !== 'undefined') module.exports = { assignConversations, laneIndex, readHighWater, readThrough, readingOrder, displayBoundary, markdownTokens, safeLink, emojiUrl };

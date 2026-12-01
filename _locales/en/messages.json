@@ -605,5 +605,27 @@
   },
   "countEveryone": {
     "message": "Count @everyone/@here"
+  },
+  "reactionOne": {
+    "message": "$EMOJI$: $COUNT$ reaction",
+    "placeholders": {
+      "emoji": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "reactionMany": {
+    "message": "$EMOJI$: $COUNT$ reactions",
+    "placeholders": {
+      "emoji": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
   }
 }

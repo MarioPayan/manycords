@@ -270,6 +270,15 @@ function jumpTo(id) {
   node.classList.add('flash'); clearTimeout(node.flashTimer);
   node.flashTimer = setTimeout(() => node.classList.remove('flash'), 1600);
 }
+// Reaction chips: emoji and count only. A custom emoji falls back to its :name: when the image fails.
+function reactionChips(list) {
+  return el('div', { class: 'reactions' }, list.filter((r) => r?.count > 0).map((r) => {
+    const label = r.id ? `:${r.name ?? '?'}:` : r.name ?? '?', src = emojiUrl(r);
+    const glyph = src && !failedImages.has(src) ? el('img', { src, alt: label, loading: 'lazy', class: 'remoji', onerror: (ev) => { failedImages.add(src); ev.target.replaceWith(label); } }) : label;
+    const aria = t(r.count === 1 ? 'reactionOne' : 'reactionMany', [label, r.count]);
+    return el('span', { class: 'reaction', role: 'img', 'aria-label': aria, title: aria }, glyph, el('span', { class: 'rn' }, String(r.count)));
+  }));
+}
 function messageNode(m, reply) {
   const href = `https://discord.com/channels/${encodeURIComponent(m.guild_id)}/${encodeURIComponent(m.channel_id)}/${encodeURIComponent(m.id)}`;
   const header = el('div', { class: 'h' }, el('span', { class: 'who' }, m.author?.name ?? '?'), el('time', { class: 't', title: fmtFull(m.timestamp), datetime: m.timestamp }, hm(m.timestamp)), link([fav(m.guild_id), `#${chanName(m.channel_id)}`], href, { class: 'where', title: t('openInDiscord') }));
@@ -281,6 +290,7 @@ function messageNode(m, reply) {
   if (Array.isArray(m.embeds)) body.append(...m.embeds.filter((e) => embedShown(e, m.content)).map(embedNode));
   if (extras.length) body.append(el('div', { class: 'tag' }, extras.join(' \u00b7 ')));
   body.append(...(m.attachments ?? []).map(attachment));
+  if (Array.isArray(m.reactions) && m.reactions.length) body.append(reactionChips(m.reactions));
   return el('article', { class: `entry ${m.deleted_at ? 'deleted' : ''}`, tabindex: '0', 'data-id': m.id }, avatar(m.author, m.guild_id), body,
     el('div', { class: 'tools' }, button('\u25ce', { 'data-focus': m.channel_id, 'aria-label': t('focusChannel'), title: t('focusChannel') }), link('\u2197', href, { 'aria-label': t('openInDiscord'), title: t('openInDiscord') })));
 }
@@ -298,7 +308,7 @@ function keyed(key, signature, build) {
 }
 function messageSignature(m, reply) {
   const refs = String(m.content ?? '').match(/<(?:#|@!?)\d+>/g)?.map((ref) => ref[1] === '#' ? chanName(ref.slice(2, -1)) : S.people.get(ref.replace(/\D/g, '')));
-  return JSON.stringify([m.author, m.timestamp, m.content, m.channel_id, m.guild_id, m.reply_to, m.edited_timestamp, m.deleted_at, m.stickers, m.embeds, m.attachments,
+  return JSON.stringify([m.author, m.timestamp, m.content, m.channel_id, m.guild_id, m.reply_to, m.edited_timestamp, m.deleted_at, m.stickers, m.embeds, m.attachments, m.reactions,
     chanName(m.channel_id), guildName(m.guild_id), S.icons[m.guild_id], reply?.author?.name, refs, m.reply_author, reply && quoteText(reply)]);
 }
 function mountRiver() {

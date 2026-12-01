@@ -268,6 +268,27 @@ const sections = {
     await page.waitForFunction(() => document.querySelector('.entry[data-id="rich"] .em-title')?.textContent === 'A better post');
     assert.equal(await page.evaluate(() => window.videoFrame.isConnected), true, 'an unrelated card is not rebuilt');
   },
+  async 'reactions render as emoji and count chips, custom emoji from the CDN with a text fallback'(page) {
+    await page.route('https://cdn.discordapp.com/emojis/404*', (route) => route.fulfill({ status: 404, body: '' }));
+    await arrive(page, 'reacted', { content: 'Ship it', reactions: [{ id: null, name: '\u{1f44d}', animated: false, count: 3 },
+      { id: '111', name: 'party', animated: true, count: 1 }, { id: '404', name: 'gone', animated: false, count: 2 }] });
+    const chips = page.locator('.entry[data-id="reacted"] .reaction');
+    await chips.first().waitFor();
+    const expected = await page.evaluate(() => [browser.i18n.getMessage('reactionMany', ['\u{1f44d}', '3']),
+      browser.i18n.getMessage('reactionOne', [':party:', '1']), browser.i18n.getMessage('reactionMany', [':gone:', '2'])]);
+    assert.deepEqual(await chips.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label'))), expected);
+    assert.equal(await chips.nth(0).textContent(), '\u{1f44d}3', 'a unicode emoji is its own text');
+    const src = new URL(await chips.nth(1).locator('img').getAttribute('src'));
+    assert.deepEqual([src.hostname, src.pathname, await chips.nth(1).locator('img').getAttribute('alt')], ['cdn.discordapp.com', '/emojis/111.gif', ':party:']);
+    await page.waitForFunction(() => !document.querySelectorAll('.entry[data-id="reacted"] .reaction')[2].querySelector('img'));
+    assert.equal(await chips.nth(2).textContent(), ':gone:2', 'a failed custom emoji falls back to its name');
+    await page.evaluate(async () => {
+      await feedDB.react({ id: 'reacted', op: 'add', emoji: { id: null, name: '\u{1f44d}', animated: false } });
+      const { rev } = await browser.storage.local.get('rev'); await browser.storage.local.set({ rev: rev + 1 });
+    });
+    await page.waitForFunction(() => document.querySelector('.entry[data-id="reacted"] .reaction .rn')?.textContent === '4');
+    assert.equal(await chips.nth(2).locator('img').count(), 0, 'the fallback survives the re-render');
+  },
   async 'a reply quotes its original and jumps to it'(page) {
     await page.setViewportSize({ width: 1360, height: 420 });
     await arrive(page, 'orig', { author: { id: '9', name: 'Ola' }, content: 'First line of the **original** ||spoiler||\nsecond line' });

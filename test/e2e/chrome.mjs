@@ -86,6 +86,23 @@ try {
   await viewer.locator('.entry.mine[data-id="102"]').waitFor();
   assert.deepEqual(errors, []);
   if (process.argv[2]) await viewer.screenshot({ path: resolve(process.argv[2]), fullPage: true });
+  // Delete everything: no captured record or setting survives and the reader is back on the welcome screen.
+  viewer.on('dialog', (dialog) => dialog.accept());
+  await viewer.locator('#menubtn').click();
+  await viewer.locator('#erase').click();
+  await viewer.locator('#consent').waitFor();
+  const after = await viewer.evaluate(async () => ({
+    settings: await chrome.storage.local.get(null),
+    messages: (await feedDB.recent({ all: true }, {}, 10)).length, channels: (await feedDB.channels()).length, events: (await feedDB.events(0)).length,
+  }));
+  assert.deepEqual([after.messages, after.channels, after.events], [0, 0, 0], 'IndexedDB is empty');
+  assert.deepEqual(Object.keys(after.settings).filter((key) => !['schema', 'rev', 'collections', 'health', 'captureSession'].includes(key)), [], 'only first-run keys remain');
+  assert.deepEqual(after.settings.collections.map((c) => [c.id, c.ids, c.seen, c.readAt]), [['all', [], [], 0]]);
+  assert.equal(after.settings.health.state, 'not-consented');
+  assert.equal(await viewer.locator('.entry').count(), 0);
+  assert.equal(await worker.evaluate(() => chrome.action.getBadgeText({})), '');
+  assert.deepEqual(Object.keys(await worker.evaluate(() => chrome.notifications.getAll())), [], 'shown notifications are cleared');
+  assert.deepEqual(errors, []);
   console.log('Chrome gateway → IndexedDB → viewer passed');
 } finally {
   await context.close();

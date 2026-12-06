@@ -411,6 +411,42 @@ test('badge counts unread mine messages under every containing collection, caps 
   assert.deepEqual(h.errors, []);
 });
 
+test('delete everything leaves nothing captured in IndexedDB, storage.local or memory, and asks for consent again', async () => {
+  const collections = [{ id: 'all', all: true, ids: [], readAt: 0 }, { id: 'club', name: 'Secret club', ids: ['777001'], seen: ['777001', '777002'], readAt: 0 }];
+  const h = await harness({ initial: { collections, selfId: SELF, keywords: ['deploy'], theme: 'dark', retentionDays: 30 } });
+  const chans = [{ id: '777001', name: 'private-general', guild_id: '555001', guild_name: 'Hidden Guild' }, { id: '777002', name: 'private-dev', guild_id: '555001', guild_name: 'Hidden Guild' }];
+  const mention = (id, at) => ({ ...live(id, { mentions: [SELF], content: 'deploy the secret' }, at), channel_id: '777001', guild_id: '555001' });
+  await h.page(); await h.send('ready', { self: SELF }); await h.send('channels', chans);
+  await h.send('message', mention('888001', BASE));
+  await h.send('message', mention('888002', BASE + 1000)); // rate limited: held in memory for the 30 s summary
+  assert.equal((await h.db.recent({ all: true }, {}, 10)).length, 2);
+  assert.equal((await h.db.channels()).length, 2);
+  assert.ok((await h.db.events(0)).length);
+  assert.deepEqual([!!h.data.lastSignal, h.data.selfId, h.badge.text, h.notes.length], [true, SELF, '2', 1], 'fixture holds captured state');
+
+  await h.send('erase', null, null);
+  assert.equal((await h.db.recent({ all: true }, {}, 10)).length, 0, 'messages');
+  assert.equal((await h.db.channels()).length, 0, 'channel and server names');
+  assert.equal((await h.db.events(0)).length, 0, 'coverage events');
+  assert.deepEqual(plain(h.data.collections), [{ id: 'all', name: i18n.getMessage('allCollection'), all: true, ids: [], seen: [], readAt: 0 }], 'collections are back to the first-run one');
+  for (const key of ['selfId', 'keywords', 'lastSignal', 'consentedAt', 'theme', 'retentionDays']) assert.equal(h.data[key], undefined, key);
+  assert.equal(h.data.schema, 3, 'the reset is not a schema mismatch on the next start');
+  assert.equal(h.data.health.state, 'not-consented');
+  assert.deepEqual(plain(h.data.captureSession.tabs), {}, 'tab telemetry starts over');
+  for (const trace of [SELF, '777001', '777002', '555001', '888001', 'Hidden', 'private', 'Secret', 'deploy']) assert.ok(!JSON.stringify(h.data).includes(trace), `storage.local holds no ${trace}`);
+  assert.equal(h.badge.text, '');
+  h.advance(31e3); await h.alarm('mine-notify');
+  assert.equal(h.notes.length, 1, 'the pending summary of a deleted message never shows');
+  await h.page(); await h.send('alive'); await h.send('channels', chans); await h.send('message', mention('888003', BASE + 32e3));
+  assert.equal((await h.db.recent({ all: true }, {}, 10)).length, 0, 'nothing is captured again before consent');
+  assert.equal((await h.db.channels()).length, 0);
+  // A Discord page must not be able to trigger it.
+  const guarded = await harness({ initial: { selfId: SELF } });
+  await guarded.send('erase', null, 1);
+  assert.equal(guarded.data.selfId, SELF);
+  assert.deepEqual([...h.errors, ...guarded.errors], []);
+});
+
 test('notifications: live creates only, plain text, local icon, one per channel per 30 s with a summary', async () => {
   const h = await harness({ initial: { selfId: SELF, keywords: ['deploy'] } });
   await h.page(); await h.send('ready'); await h.send('channels', guildChannels);

@@ -420,6 +420,12 @@
   "wipeMessages": {
     "message": "Delete all messages"
   },
+  "eraseEverything": {
+    "message": "Delete everything"
+  },
+  "eraseConfirm": {
+    "message": "Delete everything? Messages, channel and server names, collections, keywords and settings are erased, and the reader starts over from the welcome screen."
+  },
   "appName": {
     "message": "ManyCords"
   },

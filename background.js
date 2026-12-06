@@ -19,12 +19,13 @@ const consented = (value) => Number.isFinite(value) && value > 0;
 let session = { leaderId: null, tabs: {}, order: 0 };
 let historyRuns = [];
 
-const init = async () => {
-  if ((await store.get('schema')).schema === SCHEMA) return;
+// First-run state: every IndexedDB store and every storage.local key goes, consent included.
+const erase = async () => {
   await feedDB.reset();
   await store.clear();
   await store.set({ schema: SCHEMA, rev: 0, collections: [{ id: 'all', name: api.i18n.getMessage('allCollection'), all: true, ids: [], seen: [], readAt: 0 }] });
 };
+const init = async () => { if ((await store.get('schema')).schema !== SCHEMA) await erase(); };
 // Announce changes through the work queue, not a timer: a setTimeout created while the MV3
 // worker is starting can silently never fire (seen in Chromium e2e). A burst of changes
 // queues several announcers, but only the first one after a change writes.
@@ -167,7 +168,7 @@ async function allowed(collections, message) {
 async function handle({ kind, data }, sender = {}) {
   const now = Date.now();
   // Reader commands are extension-origin only; page observations require a tab.
-  if (['clean', 'wipe'].includes(kind)) {
+  if (['clean', 'wipe', 'erase'].includes(kind)) {
     if (sender.url ? !sender.url.startsWith(api.runtime.getURL('')) : sender.tab?.id != null) return;
     badgeChanged();
     if (kind === 'clean') {
@@ -179,6 +180,15 @@ async function handle({ kind, data }, sender = {}) {
     }
     if (kind === 'wipe') {
       await feedDB.wipe(); await store.remove('lastSignal'); historyRuns = []; changed();
+    }
+    if (kind === 'erase') {
+      await erase();
+      // Memory too: tab telemetry, history overlap and the messages held for a notification summary.
+      session = { leaderId: null, tabs: {}, order: 0 }; historyRuns = [];
+      for (const channel of Object.keys(throttle)) delete throttle[channel];
+      // Shown notifications quote message text.
+      for (const id of Object.keys(await api.notifications?.getAll?.() ?? {})) await api.notifications.clear(id);
+      await refreshHealth(now); changed();
     }
     return;
   }

@@ -27,7 +27,7 @@ Unit tests require only Node, without installing dependencies:
 npm test
 ```
 
-`test/mine.test.mjs` covers the mine rules; `test/capture.test.mjs` also covers the badge, notification rate limit and notification clicks with fake `action` and `notifications` APIs. They preserve the original gateway and conversation assertions, exercise the production IndexedDB wrapper against a small asynchronous in-memory fake, and check translations, revision batching, deduplication, partial edits, reaction counts, retained deleted text, active collection queries, unread counts, cleanup and schema resets. `test/viewer.test.mjs` covers lane stability and branching, explicit reply arcs, chronological reading and high-water boundaries, formatting tokens, safe links, theme contrast and the absence of HTML injection sinks.
+`test/mine.test.mjs` covers the mine rules; `test/capture.test.mjs` also covers the badge, notification rate limit and notification clicks with fake `action` and `notifications` APIs. They preserve the original gateway and conversation assertions, exercise the production IndexedDB wrapper against a small asynchronous in-memory fake, and check translations, revision batching, deduplication, partial edits, reaction counts, retained deleted text, active collection queries, unread counts, cleanup, **Delete everything** and schema resets. `test/viewer.test.mjs` covers lane stability and branching, explicit reply arcs, chronological reading and high-water boundaries, formatting tokens, safe links, theme contrast and the absence of HTML injection sinks.
 
 Browser tests need Playwright and its Chromium binaries:
 
@@ -37,7 +37,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The E2E command builds first. `test/e2e/chrome.mjs` launches full Chromium with the unpacked extension and intercepts `https://discord.com` with a fake page that parses gateway frames. It checks the hook → relay → background → IndexedDB → reader pipeline, including edits and deletes, and the toolbar badge and local notification for a captured mention. It makes no connection to a live Discord account. `test/e2e/viewer.mjs` serves the reader locally with a fake browser API and real IndexedDB, checks English/light and Spanish/dark rendering, collection save/create/cancel flows, revision handling and overflow at 400 px, welcome and consent, guided collection creation, the unread block, `j` / `n`, sheet focus wrapping/restoration, formatting, reaction chips and arrival scroll stability. These tests require permission to launch a browser and bind a loopback HTTP listener. CDN avatars are stubbed in the viewer harness.
+The E2E command builds first. `test/e2e/chrome.mjs` launches full Chromium with the unpacked extension and intercepts `https://discord.com` with a fake page that parses gateway frames. It checks the hook → relay → background → IndexedDB → reader pipeline, including edits and deletes, the toolbar badge and local notification for a captured mention, and **Delete everything** back to the welcome screen with empty storage. It makes no connection to a live Discord account. `test/e2e/viewer.mjs` serves the reader locally with a fake browser API and real IndexedDB, checks English/light and Spanish/dark rendering, collection save/create/cancel flows, revision handling and overflow at 400 px, welcome and consent, guided collection creation, the unread block, `j` / `n`, sheet focus wrapping/restoration, formatting, reaction chips and arrival scroll stability. These tests require permission to launch a browser and bind a loopback HTTP listener. CDN avatars are stubbed in the viewer harness.
 
 Build and lint the distributable Firefox source:
 
@@ -83,7 +83,7 @@ Publish the OAuth consent screen to **In production** before generating the refr
 
 The product is **ManyCords**. Its runtime name comes only from `appName` in each locale file. The original mark shows coloured cords merging into one reader stream; use the simplified mark for small sizes. ManyCords is not affiliated with or endorsed by Discord Inc.
 
-1. **Check release behaviour before publishing.** The privacy pages and store copy say all captured data can be deleted from the reader’s menu, but **Delete all messages** keeps collections and channel metadata. Resolve this difference before certifying the disclosures. Verify CDN image requests, the requested permissions and all privacy claims against the final build.
+1. **Check release behaviour before publishing.** The privacy pages and store copy say all captured data can be deleted from the reader’s menu: that is **Delete everything**, which empties every IndexedDB store and all of `storage.local` and returns to the welcome screen (**Delete all messages** keeps collections and channel metadata). `test/capture.test.mjs` and `test/e2e/chrome.mjs` check it. Verify CDN image requests, the requested permissions and all privacy claims against the final build.
 2. **Render the icons.** With Node.js 20 or newer, run:
 
    ```sh

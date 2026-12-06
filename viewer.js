@@ -684,6 +684,8 @@ async function click(event) {
     if (!count) return toast(t('noOutside'));
     if (confirm(t('deleteOutside', [count]))) await command('clean');
   } else if (b.id === 'wipe') { if (confirm(t('wipeConfirm'))) await command('wipe'); }
+  // Reload: the reader starts over on the welcome screen with no state from before.
+  else if (b.id === 'erase') { if (confirm(t('eraseConfirm'))) { await command('erase'); location.reload(); } }
   else if (b.id === 'export-current') await exportJSON(false);
   else if (b.id === 'export-all') await exportJSON(true);
   else if (b.id === 'welcome') showWelcome();

@@ -60,12 +60,12 @@ the unpacked copy. Prefer to build it yourself? [Load it from source](docs/devel
 | **Stays on your device** | Messages live in your browser's IndexedDB, kept 14 days by default (7, 30 or forever in the menu), exportable as JSON. No `fetch`, XHR or WebSocket anywhere in the extension's code |
 | **Honest about gaps** | The status dot goes yellow, then red, when the signal stops, and a 24-hour chart marks the stretches it may have missed |
 | **Yours first** | **Only mine** shows mentions of you, replies to you and your keywords; a toolbar badge counts them and local notifications can tell you |
-| **Small** | Plain JavaScript and HTML, no runtime dependencies, no bundler: 1,940 lines in nine files, a 108 KB release zip. English and Spanish |
+| **Small** | Plain JavaScript and HTML, no runtime dependencies, no bundler: 2,016 lines in nine files, a 110 KB release zip. English and Spanish |
 
 How those numbers were measured: the line count is `wc -l` over the nine shipped code
 files (`hook.js`, `relay.js`, `background.js`, `db.js`, `gaps.js`, `mine.js`,
-`threads.js`, `viewer.js`, `viewer.html`) at v0.2.1; the zip is the size of
-`discord-feed-chrome-0.2.1.zip` on the v0.2.1 release (110,791 bytes, fonts and icons
+`threads.js`, `viewer.js`, `viewer.html`) at v0.2.2; the zip is the size of
+`discord-feed-chrome-0.2.2.zip` as `npm run build` makes it for the v0.2.2 release (112,620 bytes, fonts and icons
 included); “no `fetch`, XHR or WebSocket” is a grep of those same files.
 
 ## More
